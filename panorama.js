@@ -33,27 +33,31 @@ const geometryVertex = /* glsl */ `
   attribute vec2 aSecond;
   attribute vec2 aThird;
   uniform sampler2D uDepth;
+  uniform vec2 uDepthSize;
+  uniform vec2 uGridStep;
   uniform float uRatio;
   varying vec2 vColorUv;
   varying vec3 vWorld;
   varying float vValid;
 
+  vec2 gridUv(vec2 corner) { return (corner * uGridStep + .5) / uDepthSize; }
   float sampleDepth(vec2 uv) { return texture2D(uDepth, vec2(fract(uv.x), uv.y)).r; }
 
   void main() {
-    float depth = sampleDepth(aPano);
-    float second = sampleDepth(aSecond);
-    float third = sampleDepth(aThird);
+    vec2 uv = gridUv(aPano);
+    float depth = sampleDepth(uv);
+    float second = sampleDepth(gridUv(aSecond));
+    float third = sampleDepth(gridUv(aThird));
     float nearest = min(depth, min(second, third));
     float furthest = max(depth, max(second, third));
     vValid = float(nearest > 0. && furthest <= nearest * uRatio);
 
-    float yaw = (aPano.x - .5) * 6.28318530718;
-    float pitch = (aPano.y - .5) * 3.14159265359;
+    float yaw = (uv.x - .5) * 6.28318530718;
+    float pitch = (uv.y - .5) * 3.14159265359;
     vec3 direction = vec3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));
     vec4 world = modelMatrix * vec4(direction * max(.25, depth), 1.);
     vWorld = world.xyz;
-    vColorUv = vec2(aPano.x, 1. - aPano.y);
+    vColorUv = vec2(uv.x, 1. - uv.y);
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -93,45 +97,99 @@ const geometryFragment = /* glsl */ `
   }
 `;
 
-const geometryCache = new Map();
+const denseGeometryCache = new Map();
+const blockSize = 4;
+const farDistance = 20;
+const smoothDepthRatio = 1.15;
 
-function grid(width, height) {
+function canSimplify(depths, width, sampleX, sampleY, x, y) {
+  let nearest = Infinity;
+  let furthest = 0;
+  for (let row = y; row <= y + blockSize; row += 1) {
+    const offset = sampleY[row] * width;
+    for (let column = x; column <= x + blockSize; column += 1) {
+      const depth = depths[offset + sampleX[column]];
+      if (depth < farDistance) return false;
+      nearest = Math.min(nearest, depth);
+      furthest = Math.max(furthest, depth);
+    }
+  }
+  return furthest <= nearest * smoothDepthRatio;
+}
+
+function grid({ width, height, depths }) {
   const key = `${width}x${height}`;
-  if (geometryCache.has(key)) return geometryCache.get(key);
-
   const columns = Math.min(width, 256);
   const rows = Math.min(height, 128);
-  const length = columns * (rows - 1) * 12;
-  const corners = [new Float32Array(length), new Float32Array(length), new Float32Array(length)];
-  const horizontal = (x) => (x * (width / columns) + .5) / width;
-  const vertical = (y) => (y * ((height - 1) / (rows - 1)) + .5) / height;
+  const step = new THREE.Vector2(width / columns, (height - 1) / Math.max(1, rows - 1));
+  const sampleX = Array.from({ length: columns + 1 }, (_, x) => Math.floor(x * step.x + .5) % width);
+  const sampleY = Array.from({ length: rows }, (_, y) => Math.floor(y * step.y + .5));
+  const coarseBlocks = new Set();
+  for (let y = 0; y + blockSize < rows; y += blockSize) {
+    for (let x = 0; x + blockSize <= columns; x += blockSize) {
+      if (canSimplify(depths, width, sampleX, sampleY, x, y)) coarseBlocks.add(y * columns + x);
+    }
+  }
+  const shared = coarseBlocks.size === 0;
+  if (shared && denseGeometryCache.has(key)) return denseGeometryCache.get(key);
+
+  const savedPerBlock = 2 * blockSize ** 2 - 4 * blockSize;
+  const triangleCount = columns * (rows - 1) * 2 - coarseBlocks.size * savedPerBlock;
+  const corners = Array.from({ length: 3 }, () => new Uint16Array(triangleCount * 6));
+  const triangle = new Uint16Array(6);
   let offset = 0;
-  function addTriangle(a, b, c) {
-    const vertices = [a, b, c];
-    for (let i = 0; i < 3; i += 1) {
-      for (let j = 0; j < 3; j += 1) corners[j].set(vertices[(i + j) % 3], offset);
+  function addTriangle(ax, ay, bx, by, cx, cy) {
+    triangle[0] = ax;
+    triangle[1] = ay;
+    triangle[2] = bx;
+    triangle[3] = by;
+    triangle[4] = cx;
+    triangle[5] = cy;
+    for (let vertex = 0; vertex < 3; vertex += 1) {
+      for (let corner = 0; corner < 3; corner += 1) {
+        const index = ((vertex + corner) % 3) * 2;
+        corners[corner][offset] = triangle[index];
+        corners[corner][offset + 1] = triangle[index + 1];
+      }
       offset += 2;
     }
   }
-  for (let y = 0; y < rows - 1; y += 1) {
-    for (let x = 0; x < columns; x += 1) {
-      const a = [horizontal(x), vertical(y)];
-      const b = [horizontal(x + 1), vertical(y)];
-      const c = [horizontal(x), vertical(y + 1)];
-      const d = [horizontal(x + 1), vertical(y + 1)];
-      addTriangle(a, c, b);
-      addTriangle(b, c, d);
+
+  for (let y = 0; y < rows - 1; y += blockSize) {
+    for (let x = 0; x < columns; x += blockSize) {
+      if (coarseBlocks.has(y * columns + x)) {
+        const midX = x + blockSize / 2;
+        const midY = y + blockSize / 2;
+        const right = x + blockSize;
+        const bottom = y + blockSize;
+        // Keep every boundary corner to match a neighboring dense block.
+        for (let edge = 0; edge < blockSize; edge += 1) {
+          addTriangle(midX, midY, x, y + edge, x, y + edge + 1);
+          addTriangle(midX, midY, x + edge, bottom, x + edge + 1, bottom);
+          addTriangle(midX, midY, right, bottom - edge, right, bottom - edge - 1);
+          addTriangle(midX, midY, right - edge, y, right - edge - 1, y);
+        }
+        continue;
+      }
+      for (let row = y; row < Math.min(y + blockSize, rows - 1); row += 1) {
+        for (let column = x; column < Math.min(x + blockSize, columns); column += 1) {
+          addTriangle(column, row, column, row + 1, column + 1, row);
+          addTriangle(column + 1, row, column, row + 1, column + 1, row + 1);
+        }
+      }
     }
   }
 
   const geometry = new THREE.BufferGeometry();
-  const count = length / 2;
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  // The shader displaces the grid corners, so only a draw count and a sort center are needed here.
+  geometry.setDrawRange(0, triangleCount * 3);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
   ['aPano', 'aSecond', 'aThird'].forEach((name, index) => {
     geometry.setAttribute(name, new THREE.BufferAttribute(corners[index], 2));
   });
-  geometryCache.set(key, geometry);
-  return geometry;
+  const layout = { geometry, shared, step };
+  if (shared) denseGeometryCache.set(key, layout);
+  return layout;
 }
 
 function localUrl(path, root) {
@@ -156,12 +214,15 @@ export async function loadFrame(node, root) {
   depth.needsUpdate = true;
   const framePose = pose(node);
   const inverse = framePose.clone().invert();
+  const layout = grid(parsed);
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     vertexShader: geometryVertex,
     fragmentShader: geometryFragment,
     uniforms: {
       uDepth: { value: depth },
+      uDepthSize: { value: new THREE.Vector2(parsed.width, parsed.height) },
+      uGridStep: { value: layout.step },
       uColor: { value: color },
       uRatio: { value: 1.25 },
       uOtherColor: { value: color },
@@ -170,11 +231,12 @@ export async function loadFrame(node, root) {
       uOtherWeight: { value: 0 },
     },
   });
-  const mesh = new THREE.Mesh(grid(parsed.width, parsed.height), material);
+  const mesh = new THREE.Mesh(layout.geometry, material);
   mesh.matrixAutoUpdate = false;
   mesh.matrix.copy(framePose);
   mesh.frustumCulled = false;
-  return { node, color, depth, mesh, inverse, direction: new THREE.Vector3(0, 0, 1).transformDirection(framePose) };
+  return { node, color, depth, mesh, inverse, sharedGeometry: layout.shared,
+    direction: new THREE.Vector3(0, 0, 1).transformDirection(framePose) };
 }
 
 export function setBlend(frame, other, weight) {
@@ -188,6 +250,7 @@ export function setBlend(frame, other, weight) {
 
 export function releaseFrame(frame) {
   frame.mesh.removeFromParent();
+  if (!frame.sharedGeometry) frame.mesh.geometry.dispose();
   frame.mesh.material.dispose();
   frame.color.dispose();
   frame.depth.dispose();
