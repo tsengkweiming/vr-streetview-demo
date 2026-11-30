@@ -105,6 +105,7 @@ async function start() {
   const lean = new THREE.Vector3();
   const screen = new THREE.Vector3();
   const direction = new THREE.Vector3();
+  const origin = new THREE.Vector3();
   const temporary = new THREE.Vector3();
   const yawAxis = new THREE.Vector3(0, 1, 0);
   const markers = [];
@@ -292,13 +293,13 @@ async function start() {
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(.05, Math.max(0, (now - previousTime) / 1000));
     previousTime = now;
-    const origin = worldPosition(active.node);
+    worldPosition(active.node, origin);
     let other;
     let weight = 0;
     if (travel) {
       weight = Math.min(1, (now - travel.start) / duration);
       other = travel.frame;
-      origin.lerp(worldPosition(other.node), weight);
+      origin.lerp(worldPosition(other.node, temporary), weight);
       if (weight === 1) {
         active.mesh.removeFromParent();
         active = other;

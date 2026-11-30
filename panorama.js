@@ -1,7 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 import { decodeDepthPng } from './depth-png.js';
 
-export const worldPosition = (node) => new THREE.Vector3(node.enu[0], node.enu[2], -node.enu[1]);
+export function worldPosition(node, target = new THREE.Vector3()) {
+  return target.set(node.enu[0], node.enu[2], -node.enu[1]);
+}
 
 function pose(node) {
   const rotation = new THREE.Vector3(...node.rotation);
