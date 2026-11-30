@@ -1,0 +1,1 @@
+{"id": "sample-2", "latitude": 0, "longitude": 0, "altitude": 1.65, "enu": [0, 7, 0], "rotation": [1.5707963267948966, 0, 0], "image_path": "panos/sample-2/image.jpg", "depth_path": "panos/sample-2/depth.png", "depth_size": [1024, 512], "depth_unit_m": 0.0018311105685598315}

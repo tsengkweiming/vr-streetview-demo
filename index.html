@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="用深度重投影在 360° 全景之間移動。">
+  <title>立體街景</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./viewer.js"></script>
+</head>
+<body>
+  <main>
+    <section id="view" aria-label="360 度街景">
+      <header class="toolbar">
+        <div class="title"><span aria-hidden="true" class="viewfinder"></span><h1>立體街景</h1></div>
+        <div class="modes">
+          <button id="cardboard" type="button">Cardboard</button>
+          <button id="webxr" type="button" hidden>進入 VR</button>
+        </div>
+      </header>
+      <div id="status" class="status" role="status">載入街景…</div>
+      <div id="waypoints" class="waypoints" aria-label="移動到相鄰全景"></div>
+      <p class="controls">拖曳旋轉視角 · WASD 平移視點</p>
+    </section>
+    <footer>
+      <div class="position"><span>目前位置</span><strong id="current">—</strong></div>
+      <nav id="routes" aria-label="相鄰全景"></nav>
+      <div id="attribution" class="attribution"></div>
+    </footer>
+  </main>
+</body>
+</html>

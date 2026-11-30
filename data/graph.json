@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "cluster_id": "synthetic",
+  "origin": {
+    "latitude": 0,
+    "longitude": 0,
+    "altitude": 1.65
+  },
+  "rotation_convention": "mapillary_angle_axis_world_to_camera_radians",
+  "start_id": "sample-1",
+  "attribution": "Synthetic test scene",
+  "nodes": [
+    {
+      "id": "sample-1",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 1.65,
+      "enu": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1.5707963267948966,
+        0,
+        0
+      ],
+      "image_path": "panos/sample-1/image.jpg",
+      "depth_path": "panos/sample-1/depth.png",
+      "depth_size": [
+        1024,
+        512
+      ],
+      "depth_unit_m": 0.0018311105685598315,
+      "package_bytes": 89554
+    },
+    {
+      "id": "sample-2",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 1.65,
+      "enu": [
+        0,
+        7,
+        0
+      ],
+      "rotation": [
+        1.5707963267948966,
+        0,
+        0
+      ],
+      "image_path": "panos/sample-2/image.jpg",
+      "depth_path": "panos/sample-2/depth.png",
+      "depth_size": [
+        1024,
+        512
+      ],
+      "depth_unit_m": 0.0018311105685598315,
+      "package_bytes": 95326
+    },
+    {
+      "id": "sample-3",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 1.65,
+      "enu": [
+        0,
+        14,
+        0
+      ],
+      "rotation": [
+        1.5707963267948966,
+        0,
+        0
+      ],
+      "image_path": "panos/sample-3/image.jpg",
+      "depth_path": "panos/sample-3/depth.png",
+      "depth_size": [
+        1024,
+        512
+      ],
+      "depth_unit_m": 0.0018311105685598315,
+      "package_bytes": 89916
+    }
+  ],
+  "edges": [
+    {
+      "from": "sample-1",
+      "to": "sample-2",
+      "distance_m": 7
+    },
+    {
+      "from": "sample-2",
+      "to": "sample-3",
+      "distance_m": 7
+    }
+  ],
+  "depth_codes": {
+    "invalid": 0,
+    "sky": 65535,
+    "max_geometry": 65534
+  }
+}
