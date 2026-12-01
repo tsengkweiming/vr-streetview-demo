@@ -32,7 +32,7 @@
         512
       ],
       "depth_unit_m": 0.0018311105685598315,
-      "package_bytes": 89554
+      "package_bytes": 351179
     },
     {
       "id": "sample-2",
@@ -56,7 +56,7 @@
         512
       ],
       "depth_unit_m": 0.0018311105685598315,
-      "package_bytes": 95326
+      "package_bytes": 371193
     },
     {
       "id": "sample-3",
@@ -80,7 +80,7 @@
         512
       ],
       "depth_unit_m": 0.0018311105685598315,
-      "package_bytes": 89916
+      "package_bytes": 344884
     }
   ],
   "edges": [
